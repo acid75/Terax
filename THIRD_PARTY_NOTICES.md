@@ -25,3 +25,7 @@ El paquete de diseño `design/terax-handoff/` fue suministrado para implementar 
 ## Marca y material promocional
 
 La aplicación se llama Terax. La licencia del código no concede derechos de marca ni implica respaldo para versiones derivadas. El video promocional fue suministrado por el propietario del proyecto. Las capturas públicas se renderizan con datos de demostración y fondos de ejemplo creados para el repositorio.
+
+## Runtime de Microsoft Visual C++ en el instalador Windows
+
+El instalador incluye las DLL x64 del runtime redistribuible de Microsoft Visual C++ suministrado con Visual Studio. Son componentes de Microsoft, sujetos a sus condiciones de redistribución; no están cubiertos por la licencia MIT de Terax. Se incluyen de forma local junto al ejecutable, sin modificar el runtime del sistema.

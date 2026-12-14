@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://github.com/acid75/Terax/releases/download/v0.5.4/terax-android-arm64-0.5.4.apk"><strong>Descargar Android</strong></a> ·
-  <a href="https://github.com/acid75/Terax/releases/download/v0.5.4/Terax-Windows-0.5.4.zip"><strong>Descargar Windows</strong></a> ·
+  <a href="https://github.com/acid75/Terax/releases/download/v0.5.4/Terax-Setup-0.5.4.exe"><strong>Instalar en Windows</strong></a> ·
   <a href="https://github.com/acid75/Terax/releases/tag/v0.5.4">Notas de la versión</a>
 </p>
 
@@ -52,7 +52,7 @@ Las capturas corresponden a la interfaz real renderizada con archivos y equipos 
 
 ## Empezar
 
-1. Instala Terax en Android y extrae el ZIP de Windows completo. Ejecuta `terax.exe` con las DLL y la carpeta `data/` a su lado.
+1. Instala Terax en Android. En Windows, ejecuta **`Terax-Setup-0.5.4.exe`**: instala para tu usuario, sin pedir permisos de administrador, y añade Terax al menú Inicio. El acceso al escritorio es opcional. También está disponible el [ZIP portátil](https://github.com/acid75/Terax/releases/download/v0.5.4/Terax-Windows-0.5.4.zip): extráelo completo y ejecuta `terax.exe` con sus DLL y `data/`.
 2. Abre ambas apps en la **misma red Wi-Fi o LAN**. Si el firewall pregunta, permite el acceso en tu red privada.
 3. Vincula los equipos **una vez**: en Android escanea el QR de Windows o pega el código de conexión. La autorización se guarda; no hace falta escanear en cada envío.
 4. Elige una foto, un documento, texto o un enlace. Arrastra el archivo hacia arriba, desliza la vista previa o pulsa Enviar.
@@ -62,7 +62,9 @@ Las capturas corresponden a la interfaz real renderizada con archivos y equipos 
 
 **Permisos Android:** fotos y cámara se solicitan para sus funciones. La app solicita acceso a música/audio al primer arranque si falta; también puedes volver a solicitarlo en Ajustes. Los sonidos incluidos y los selectores de archivos no dependen de que autorices la lectura general de audio.
 
-**Actualizar:** actualiza ambos equipos. En Windows, usa **bandeja → Salir** antes de reemplazar la versión anterior; cerrar la ventana deja la app funcionando. Instalar la actualización conserva la vinculación.
+**Actualizar:** actualiza ambos equipos. En Windows, usa **bandeja → Salir** y ejecuta el nuevo instalador; cerrar la ventana deja la app funcionando. Instalar la actualización conserva la vinculación. Si usabas el ZIP, cierra esa copia y abre la instalada desde Inicio.
+
+**Desinstalar en Windows:** ve a **Configuración → Aplicaciones → Aplicaciones instaladas → Terax → Desinstalar**, o usa **Desinstalar Terax** en el menú Inicio. Se eliminan el programa y sus accesos directos; se conservan los archivos recibidos, el historial y la vinculación. El instalador incluye las bibliotecas redistribuibles de Visual C++ y funciona sin descargar componentes durante la instalación.
 
 Los archivos recibidos se guardan en `Terax/Recibidos` dentro del directorio de documentos de la aplicación. En Android es una ubicación privada de la app: abre los archivos desde el historial.
 
@@ -127,6 +129,8 @@ flutter build apk --release --target-platform android-arm64
 ```
 
 Para distribuir una versión propia de Android, configura tu firma de distribución; no publiques keystores ni claves privadas. Usa las incidencias del repositorio para reproducibles y los pull requests para cambios acotados.
+
+Para generar el instalador Windows, instala [NSIS](https://nsis.sourceforge.io/) y ejecuta `./tools/build-installer.ps1` en PowerShell con el paquete en `dist/Terax-Windows-<versión>/`. El script toma la versión de `pubspec.yaml` y las DLL redistribuibles x64 de Visual Studio; también admite `-PayloadPath`, `-CrtPath` y `-NsisCompiler`. Produce `dist/Terax-Setup-<versión>.exe`. El instalador tampoco incluye firma Authenticode.
 
 ### Estructura
 
