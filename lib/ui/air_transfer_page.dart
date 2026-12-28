@@ -10,6 +10,7 @@ import '../library/library_service.dart';
 import '../theme/terax_theme.dart';
 import 'components/terax_components.dart';
 import 'transfer_scene.dart';
+import 'air_vision_preview.dart';
 
 class AirTransferPage extends StatefulWidget {
   const AirTransferPage({
@@ -143,7 +144,9 @@ class _AirTransferPageState extends State<AirTransferPage>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    active = state == AppLifecycleState.resumed;
+    active =
+        state == AppLifecycleState.resumed ||
+        (Platform.isWindows && state == AppLifecycleState.inactive);
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached) {
@@ -315,7 +318,13 @@ class _AirTransferPageState extends State<AirTransferPage>
                     height: TeraxSize.camera,
                     child: ColoredBox(
                       color: colors.surface,
-                      child: camera.cameraOpen
+                      child: camera.analyzedFrame != null
+                          ? AirVisionPreview(
+                              bytes: camera.analyzedFrame!,
+                              points: camera.handPoints,
+                              aspect: camera.frameAspect,
+                            )
+                          : camera.cameraOpen
                           ? Center(
                               child: AspectRatio(
                                 aspectRatio: camera.camera!.value.aspectRatio,
@@ -334,6 +343,11 @@ class _AirTransferPageState extends State<AirTransferPage>
                   ),
                 ),
                 const SizedBox(height: TeraxSpace.s12),
+                if (camera.frames > 0)
+                  Text(
+                    'Vista analizada · imagen ${camera.frames}\n${camera.diagnostics}',
+                    style: TeraxText.caption.copyWith(color: colors.textMuted),
+                  ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(
@@ -347,7 +361,10 @@ class _AirTransferPageState extends State<AirTransferPage>
                   title: Text(camera.observation, style: TeraxText.label),
                   subtitle: Text(
                     camera.error ??
-                        (camera.ready || hint != null
+                        (camera.ready ||
+                                camera.loading ||
+                                camera.cameraOpen ||
+                                hint != null
                             ? status
                             : 'Cámara apagada · activa solo durante esta prueba'),
                     style: TeraxText.caption,

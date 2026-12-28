@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui';
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hand_detection/hand_detection_native.dart';
 import 'air_gesture.dart';
 import 'air_detector.dart';
 import 'camera_open.dart';
+import 'hand_shape.dart';
 
 /// Serial, bounded camera processing. Windows camera has no frame stream API,
 /// so low-resolution temporary captures are used and deleted after inference.
@@ -21,6 +23,11 @@ class AirCamera extends ChangeNotifier {
   bool get ready => _running && camera != null && _detector != null;
   bool get cameraOpen => camera?.value.isInitialized == true;
   int index = 0;
+  Uint8List? analyzedFrame;
+  List<Offset> handPoints = [];
+  int frames = 0, frameMs = 0;
+  double frameAspect = 4 / 3;
+  String diagnostics = 'Sin imágenes analizadas';
 
   Future<void> start({int? cameraIndex}) {
     if (_running || loading) return _starting ?? Future<void>.value();
@@ -28,6 +35,9 @@ class AirCamera extends ChangeNotifier {
     loading = true;
     error = null;
     observation = 'Buscando cámaras';
+    analyzedFrame = null;
+    handPoints = [];
+    frames = 0;
     notifyListeners();
     return _starting = _start(cameraIndex);
   }
@@ -79,20 +89,38 @@ class AirCamera extends ChangeNotifier {
     var failures = 0;
     while (_running && camera != null && _detector != null) {
       File? snapshot;
+      final frameClock = Stopwatch()..start();
       try {
         final capture = await camera!.takePicture();
         snapshot = File(capture.path);
         if (!_running) break;
-        final hands = await _detector!.detect(await snapshot.readAsBytes());
+        final bytes = await snapshot.readAsBytes();
+        final hands = await _detector!.detect(bytes);
         if (!_running) break;
         final gesture = hands.length == 1 ? hands.single.gesture : null;
-        final pose = gesture == null || gesture.confidence < .75
-            ? AirPose.none
-            : switch (gesture.type) {
-                GestureType.openPalm => AirPose.palm,
-                GestureType.closedFist => AirPose.fist,
-                _ => AirPose.none,
-              };
+        final hand = hands.length == 1 ? hands.single : null;
+        if (hands.isNotEmpty) {
+          frameAspect = hands.first.imageWidth / hands.first.imageHeight;
+        }
+        final shape = hand == null || hand.score < .5
+            ? const HandShape(AirPose.none, 0, 0)
+            : HandShape.read(
+                hand.landmarks.map((p) => Offset(p.x, p.y)).toList(),
+              );
+        final pose = shape.pose;
+        analyzedFrame = bytes;
+        handPoints = hand == null
+            ? []
+            : hand.landmarks
+                  .map(
+                    (p) =>
+                        Offset(p.x / hand.imageWidth, p.y / hand.imageHeight),
+                  )
+                  .toList();
+        frames++;
+        frameMs = frameClock.elapsedMilliseconds;
+        diagnostics =
+            '${hands.length} mano(s) · ${shape.extended}/4 dedos extendidos · ${shape.folded}/4 flexionados · $frameMs ms\nModelo: ${gesture?.type.name ?? 'sin gesto'} ${((gesture?.confidence ?? 0) * 100).round()} %';
         observation = switch (pose) {
           AirPose.palm => 'Palma abierta',
           AirPose.fist => 'Puño cerrado',
@@ -138,6 +166,8 @@ class AirCamera extends ChangeNotifier {
     await oldCamera?.dispose();
     await oldDetector?.dispose();
     observation = 'Cámara apagada';
+    analyzedFrame = null;
+    handPoints = [];
     notifyListeners();
   }
 }
