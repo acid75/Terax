@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import '../air/air_camera.dart';
@@ -314,7 +315,7 @@ class _AirTransferPageState extends State<AirTransferPage>
                     height: TeraxSize.camera,
                     child: ColoredBox(
                       color: colors.surface,
-                      child: camera.camera != null && camera.ready
+                      child: camera.cameraOpen
                           ? Center(
                               child: AspectRatio(
                                 aspectRatio: camera.camera!.value.aspectRatio,
@@ -361,11 +362,11 @@ class _AirTransferPageState extends State<AirTransferPage>
                         DropdownMenuItem(
                           value: i,
                           child: Text(
-                            'Cámara ${i + 1} · ${switch (camera.cameras[i].lensDirection) {
-                              CameraLensDirection.front => 'Frontal',
-                              CameraLensDirection.back => 'Trasera',
-                              CameraLensDirection.external => 'Externa',
-                            }}',
+                            'Cámara ${i + 1} · ${TeraxPlatform.of(context) == TeraxPlatform.windows ? camera.cameras[i].name : switch (camera.cameras[i].lensDirection) {
+                                    CameraLensDirection.front => 'Frontal',
+                                    CameraLensDirection.back => 'Trasera',
+                                    CameraLensDirection.external => 'Externa',
+                                  }}',
                           ),
                         ),
                     ],
@@ -379,15 +380,15 @@ class _AirTransferPageState extends State<AirTransferPage>
                           },
                   ),
                 TeraxPrimaryButton(
-                  label: camera.ready
+                  label: camera.cameraOpen
                       ? 'Apagar cámara y cancelar gesto'
                       : 'Activar cámara',
-                  icon: camera.ready
+                  icon: camera.cameraOpen
                       ? Icons.stop_circle_outlined
                       : Icons.videocam_outlined,
                   onPressed: camera.loading || stopping || choosing
                       ? null
-                      : camera.ready
+                      : camera.cameraOpen
                       ? _stop
                       : () async {
                           if (receiving &&
@@ -404,6 +405,16 @@ class _AirTransferPageState extends State<AirTransferPage>
                           if (mounted && active) await camera.start();
                         },
                 ),
+                if (Platform.isWindows && camera.error != null)
+                  TextButton.icon(
+                    icon: const Icon(Icons.settings_outlined),
+                    label: const Text('Abrir permisos de cámara de Windows'),
+                    onPressed: () async {
+                      await Process.start('explorer.exe', [
+                        'ms-settings:privacy-webcam',
+                      ]);
+                    },
+                  ),
                 if (grabbed && !c.busy)
                   TextButton.icon(
                     onPressed: () {
