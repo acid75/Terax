@@ -119,6 +119,12 @@ class TransferServer {
   final void Function(TransferOffer)? onOffered;
   final void Function(String fingerprint, bool near)? onProximity;
   final Duration offerTimeout;
+
+  /// Local opt-in approval; uses the existing offer/reply exchange unchanged.
+  /// No file bytes or transfer presentation start until this completes.
+  Future<bool> Function(TransferOffer)? authorizeOffer;
+  void Function(String offerId)? onOfferCleared;
+  static const airReleaseMessage = 'Listo para recibir · gesto confirmado.';
   final String _token;
   HttpServer? _server;
   bool accepting = true;
@@ -128,7 +134,9 @@ class TransferServer {
 
   void _clearOffer() {
     _offerExpiry?.cancel();
+    final id = _offered?.id;
     _offered = null;
+    if (id != null) onOfferCleared?.call(id);
     if (!_busy) onProgress?.call(null);
   }
 
@@ -239,6 +247,22 @@ class TransferServer {
         _offerExpiry = Timer(offerTimeout, () {
           if (!_busy && _offered?.id == offer.id) _clearOffer();
         });
+        final approval = authorizeOffer;
+        if (approval != null) {
+          var approved = false;
+          try {
+            approved = await approval(
+              offer,
+            ).timeout(const Duration(seconds: 9), onTimeout: () => false);
+          } catch (_) {
+            approved = false;
+          }
+          if (!approved || !accepting || _offered?.id != offer.id) {
+            if (_offered?.id == offer.id) _clearOffer();
+            await _reply(request, 409, 'Gesto cancelado o fuera de tiempo.');
+            return;
+          }
+        }
         onOffered?.call(offer);
         onProgress?.call(
           IncomingProgress(
@@ -249,7 +273,11 @@ class TransferServer {
             stage: IncomingStage.preparing,
           ),
         );
-        await _reply(request, 201, 'Listo para recibir.');
+        await _reply(
+          request,
+          201,
+          approval == null ? 'Listo para recibir.' : airReleaseMessage,
+        );
         return;
       }
       if (request.method == 'POST' && request.uri.path == '/v1/cancel') {
@@ -514,7 +542,7 @@ class TransferClient {
     }
   }
 
-  Future<void> _control(
+  Future<String> _control(
     HttpClient client,
     PairingInfo peer,
     String route,
@@ -526,7 +554,7 @@ class TransferClient {
     request.contentLength = bytes.length;
     request.headers.contentType = ContentType.json;
     request.add(bytes);
-    await _read(
+    return _read(
       await request.close().timeout(const Duration(seconds: 12)),
       expected,
     );
@@ -569,6 +597,7 @@ class TransferClient {
     void Function(TransferOffer)? onReady,
     String? name,
     String? preview,
+    bool requireAirRelease = false,
   }) async {
     _cancelled = false;
     final client = _client(peer);
@@ -587,7 +616,18 @@ class TransferClient {
         preview: preview,
       );
       offeredId = offer.id;
-      await _control(client, peer, '/v1/offer', offer.toJson(), 201);
+      final approval = await _control(
+        client,
+        peer,
+        '/v1/offer',
+        offer.toJson(),
+        201,
+      );
+      if (requireAirRelease && approval != TransferServer.airReleaseMessage) {
+        throw const TransferException(
+          'Activa Gestos en el aire → Recibir en el otro equipo antes de agarrar.',
+        );
+      }
       if (_cancelled) throw const TransferException('Envío cancelado.');
       onReady?.call(offer);
       final hash = await hashForTransfer(

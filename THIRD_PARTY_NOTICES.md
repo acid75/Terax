@@ -6,6 +6,8 @@ La licencia MIT de la raíz cubre el código original y la documentación propia
 
 Flutter y los paquetes identificados en `pubspec.yaml`/`pubspec.lock` conservan sus licencias. Las distribuciones Flutter incluyen su catálogo de avisos en `NOTICES.Z` dentro de `flutter_assets`. Los componentes y bibliotecas de las plataformas conservan los avisos de sus respectivos titulares.
 
+El modo experimental de gestos utiliza `camera`/`camera_windows` (BSD-3-Clause), `hand_detection` 4.1.0 (Apache-2.0), y sus dependencias LiteRT y OpenCV. Los modelos MediaPipe de detección de palma, puntos de la mano y clasificación de gestos se incluyen mediante los assets del paquete `hand_detection`; no se presentan como modelos propios. Se conservan sus licencias en el catálogo de avisos de Flutter. Fuente y documentación: [hand_detection](https://pub.dev/packages/hand_detection/versions/4.1.0), [flutter_litert](https://pub.dev/packages/flutter_litert), [opencv_dart](https://pub.dev/packages/opencv_dart).
+
 ## Tipografía
 
 - Figtree: SIL Open Font License 1.1. Texto completo: [Figtree-OFL.txt](assets/fonts/Figtree-OFL.txt).

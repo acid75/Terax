@@ -27,6 +27,7 @@ class _Receiver extends TransferClient {
     void Function(TransferOffer)? onReady,
     String? name,
     String? preview,
+    bool requireAirRelease = false,
   }) async {
     final bytes = await file.readAsBytes();
     onReady?.call(

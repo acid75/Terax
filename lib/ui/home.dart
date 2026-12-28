@@ -23,6 +23,7 @@ import 'history_page.dart';
 import 'queue_panel.dart';
 import 'sharing_actions.dart';
 import 'connection_glow.dart';
+import 'air_transfer_page.dart';
 
 class Home extends StatefulWidget {
   const Home({
@@ -43,6 +44,7 @@ class Home extends StatefulWidget {
 class _HomeState extends State<Home> {
   late final LibraryService library = widget.library ?? LibraryService();
   bool _dragging = false, _preview = false;
+  bool _airActive = false;
   bool _sendRequested = false, _fromEdge = false;
   bool _initialPairingShown = false;
   LibraryItem? _pendingItem;
@@ -346,6 +348,48 @@ class _HomeState extends State<Home> {
 
   void _sharingCommand(SharingCommand command) {
     switch (command) {
+      case SharingCommand.air:
+        if (queue.running || c.busy || c.incoming != null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Termina la transferencia actual antes de probar los gestos.',
+              ),
+            ),
+          );
+          return;
+        }
+        setState(() => _airActive = true);
+        Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => AirTransferPage(
+              controller: c,
+              chooseFile: () async {
+                final items = await _chooseFiles();
+                if (items.isEmpty) return null;
+                final item = items.first;
+                _pendingItem = item;
+                _sourceId = item.id;
+                return item;
+              },
+              onSend: () async {
+                if (!mounted || !c.canSend) return;
+                setState(() {
+                  _sendRequested = true;
+                  _preview = false;
+                  _fromEdge = false;
+                  _departureRect = null;
+                });
+                await c.send(requireAirRelease: true);
+              },
+            ),
+          ),
+        ).whenComplete(() {
+          if (!mounted) return;
+          c.dismissTransfer(outgoing: !c.busy, received: c.incoming == null);
+          setState(() => _airActive = false);
+        });
       case SharingCommand.history:
         Navigator.push(
           context,
@@ -487,6 +531,7 @@ class _HomeState extends State<Home> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([c, library, queue]),
     builder: (context, _) {
+      if (_airActive) return const SizedBox.shrink();
       final outbound =
           c.busy ||
           c.outgoingId != null ||

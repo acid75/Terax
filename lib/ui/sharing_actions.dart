@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme/terax_theme.dart';
 
-enum SharingCommand { history, queue, sounds }
+enum SharingCommand { history, queue, sounds, air }
 
 class SharingActions extends StatelessWidget {
   const SharingActions({
@@ -41,6 +41,13 @@ class SharingActions extends StatelessWidget {
           child: const Icon(Icons.more_horiz),
         ),
         itemBuilder: (_) => [
+          const PopupMenuItem(
+            value: SharingCommand.air,
+            child: ListTile(
+              leading: Icon(Icons.back_hand_outlined),
+              title: Text('Gestos en el aire · Prueba'),
+            ),
+          ),
           const PopupMenuItem(
             value: SharingCommand.history,
             child: ListTile(

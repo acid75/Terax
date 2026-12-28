@@ -15,7 +15,7 @@ import 'package:terax/ui/home.dart';
 // Local rendering fixtures. Hardware/network behavior is tested separately.
 class _CaptureController extends AppController {
   @override
-  Future<void> send() async {
+  Future<void> send({bool requireAirRelease = false}) async {
     state = SendState.sending;
     progress = .62;
     outgoingId = 'capture-outgoing';

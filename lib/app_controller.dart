@@ -811,7 +811,7 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  Future<void> send() async {
+  Future<void> send({bool requireAirRelease = false}) async {
     if (!canSend) return;
     final file = selected!;
     final destination = peer!;
@@ -827,6 +827,7 @@ class AppController extends ChangeNotifier {
       await _client.send(
         file,
         destination,
+        requireAirRelease: requireAirRelease,
         name: selectedName,
         preview: outgoingPreview == null
             ? null
