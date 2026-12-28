@@ -16,10 +16,16 @@ class AndroidFilePreview extends StatefulWidget {
     required this.onDestination,
     this.mediaKey,
     this.gestureControl,
+    this.gestureTray,
+    this.gestureActivity,
+    this.isHeld,
   });
   final AppController controller;
   final GlobalKey? mediaKey;
   final Widget? gestureControl;
+  final Widget? gestureTray;
+  final Listenable? gestureActivity;
+  final bool Function()? isHeld;
   final VoidCallback onBack, onSend, onDestination;
   @override
   State<AndroidFilePreview> createState() => _AndroidFilePreviewState();
@@ -80,7 +86,27 @@ class _AndroidFilePreviewState extends State<AndroidFilePreview> {
       child: Padding(
         padding: const EdgeInsets.all(TeraxSpace.s20),
         child: Center(
-          child: KeyedSubtree(key: widget.mediaKey, child: visual),
+          child: KeyedSubtree(
+            key: widget.mediaKey,
+            child: widget.gestureActivity == null
+                ? visual
+                : ListenableBuilder(
+                    listenable: widget.gestureActivity!,
+                    builder: (context, _) => AnimatedScale(
+                      scale: widget.isHeld?.call() == true ? .94 : 1,
+                      duration: TeraxMotion.reduced(context)
+                          ? Duration.zero
+                          : TeraxMotion.previewExit,
+                      child: AnimatedOpacity(
+                        opacity: widget.isHeld?.call() == true ? .65 : 1,
+                        duration: TeraxMotion.reduced(context)
+                            ? Duration.zero
+                            : TeraxMotion.previewExit,
+                        child: visual,
+                      ),
+                    ),
+                  ),
+          ),
         ),
       ),
     );
@@ -165,6 +191,7 @@ class _AndroidFilePreviewState extends State<AndroidFilePreview> {
             ),
           ),
           const SizedBox(height: TeraxSpace.s16),
+          ?widget.gestureTray,
           TeraxPrimaryButton(
             label: c.peerOnline
                 ? 'Enviar a ${c.peer?.name ?? 'tu equipo'}'

@@ -21,7 +21,7 @@
 
 ## Mira Terax en acción
 
-**Gestos integrados (0.7.0):** la rama `codex/air-gestures` permite activar **Gestos en el aire** con un switch en ambos equipos. Abre o selecciona un archivo, muestra la palma y cierra el puño para agarrarlo; muestra el puño y abre la mano en el receptor para soltarlo. Ya no requiere una pantalla de prueba ni elegir un rol. Consulta la [guía de uso](docs/air-switch-0.7.0.md). La cámara solo está activa durante la sesión visible y el reconocimiento sigue siendo experimental.
+**Gestos integrados (0.8.0):** activa **Gestos** en ambos equipos, abre o selecciona un archivo y ciérralo en tu mano. La tarjeta **En tu mano** se conserva sin la cuenta atrás de nueve segundos. El receptor indica **Listo para soltar** al reconocer el puño; abre la mano para enviar. El switch se recuerda y la cámara solo se pausa al ocultar la app. Consulta la [guía de uso y límites](docs/air-handoff-0.8.0.md). Requiere actualizar ambos equipos y el reconocimiento sigue siendo experimental.
 
 <p align="center">
   <a href="https://github.com/acid75/Terax/releases/download/v0.5.4/terax-promo.mp4"><img src="docs/media/terax-preview.gif" width="300" alt="Video de Terax: dispositivos, gesto de envío y llegada a Windows"></a>

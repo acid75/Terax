@@ -4,15 +4,19 @@ import 'package:flutter/material.dart';
 import '../air/air_session.dart';
 import '../theme/terax_theme.dart';
 import 'air_vision_preview.dart';
+import 'air_parcel_card.dart';
+export 'air_parcel_card.dart';
 
 class AirGestureControl extends StatelessWidget {
   const AirGestureControl({
     super.key,
     required this.session,
     this.compact = false,
+    this.cardKey,
   });
   final AirSession session;
   final bool compact;
+  final GlobalKey? cardKey;
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: session,
@@ -44,6 +48,7 @@ class AirGestureControl extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           control,
+          AirParcelCard(session: session, key: cardKey),
           if (session.enabled) ...[
             Text(
               session.status,
@@ -67,7 +72,7 @@ Future<void> showAirCamera(BuildContext context, AirSession session) =>
     showDialog<void>(
       context: context,
       builder: (context) => ListenableBuilder(
-        listenable: session,
+        listenable: Listenable.merge([session, session.camera]),
         builder: (context, _) {
           final camera = session.camera;
           return AlertDialog(

@@ -24,6 +24,7 @@ import 'queue_panel.dart';
 import 'sharing_actions.dart';
 import 'connection_glow.dart';
 import '../air/air_session.dart';
+import '../air/air_parcel.dart';
 import 'air_gesture_control.dart';
 
 class Home extends StatefulWidget {
@@ -46,10 +47,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   late final LibraryService library = widget.library ?? LibraryService();
   bool _dragging = false, _preview = false;
   final _windowsKey = GlobalKey<WindowsHomeState>();
+  final _airCardKey = GlobalKey();
   late final air = AirSession(
     controller: c,
     canGrab: _canAirGrab,
-    send: _airSend,
+    capture: _airCapture,
+    sendParcel: _airSend,
   );
   bool _canAirGrab() =>
       mounted &&
@@ -64,30 +67,48 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       (Platform.isWindows
           ? _windowsKey.currentState?.gestureItem != null
           : _preview && c.selected != null);
-  Future<void> _airSend() async {
-    if (!_canAirGrab()) return;
-    final destination = c.peer?.fingerprint;
+  Future<AirParcel?> _airCapture() async {
+    if (!_canAirGrab()) return null;
     final item = Platform.isWindows
         ? _windowsKey.currentState?.gestureItem
         : _pendingItem;
-    final rect = Platform.isWindows
-        ? _windowsKey.currentState?.gestureRect
-        : _rect(_previewMediaKey);
+    if (Platform.isWindows && item != null) await c.selectLibraryItem(item);
+    final file = c.selected;
+    if (!mounted || file == null || c.error != null) return null;
+    return AirParcel(
+      item: LibraryItem(
+        id: file.path,
+        name: c.selectedName ?? 'Archivo',
+        isDirectory: false,
+        isImage: item?.isImage ?? false,
+        size: c.selectedSize,
+        modified: await file.lastModified(),
+        localFile: file,
+      ),
+      preview: c.outgoingPreview,
+    );
+  }
+
+  Future<bool> _airSend(AirParcel parcel, String id) async {
+    if (!mounted || !air.enabled || c.busy || c.picking) return false;
+    final destination = c.peer?.fingerprint;
+    final rect = _rect(_airCardKey);
     setState(() {
-      _pendingItem = item;
-      _sourceId = item?.id;
+      _pendingItem = parcel.item;
+      _sourceId = parcel.item.id;
       _sendRequested = true;
       _preview = false;
       _fromEdge = false;
       _departureRect = rect;
     });
-    if (Platform.isWindows && item != null) await c.selectLibraryItem(item);
+    await c.selectLibraryItem(parcel.item);
     if (mounted &&
         air.enabled &&
         c.canSend &&
         c.peer?.fingerprint == destination) {
-      await c.send(requireAirRelease: true);
+      await c.send(requireAirRelease: true, airTransferId: id);
     }
+    return c.state == SendState.complete;
   }
 
   bool _sendRequested = false, _fromEdge = false;
@@ -418,7 +439,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   }
 
   Widget _sharingActions() => SharingActions(
-    gestureControl: AirGestureControl(session: air),
+    gestureControl: AirGestureControl(session: air, cardKey: _airCardKey),
     onFiles: _pickFiles,
     onMessage: () => _message(),
     onCommand: _sharingCommand,
@@ -437,6 +458,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(air.restore());
+    });
     if (Platform.isAndroid) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(AudioAccess.request(automatic: true));
@@ -475,7 +499,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     if (state == AppLifecycleState.hidden ||
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
-      if (air.enabled) unawaited(air.setEnabled(false));
+      unawaited(air.setForeground(false));
+    } else if (state == AppLifecycleState.resumed ||
+        (Platform.isWindows && state == AppLifecycleState.inactive)) {
+      unawaited(air.setForeground(true));
     }
   }
 
@@ -644,6 +671,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 onSend: _send,
                 onDestination: () => showTeraxSettings(context, c),
                 gestureControl: AirGestureControl(session: air, compact: true),
+                gestureTray: AirParcelCard(session: air, key: _airCardKey),
+                gestureActivity: air,
+                isHeld: () =>
+                    air.held?.item.localFile?.path == c.selected?.path &&
+                    air.holding,
               ),
             )
           else

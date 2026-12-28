@@ -55,6 +55,7 @@ class _Receiver extends TransferClient {
     String? name,
     String? preview,
     bool requireAirRelease = false,
+    String? transferId,
   }) async {
     message = SharedMessage.decode(await file.readAsBytes());
     onReady?.call(

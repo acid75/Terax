@@ -811,7 +811,10 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  Future<void> send({bool requireAirRelease = false}) async {
+  Future<void> send({
+    bool requireAirRelease = false,
+    String? airTransferId,
+  }) async {
     if (!canSend) return;
     final file = selected!;
     final destination = peer!;
@@ -828,6 +831,7 @@ class AppController extends ChangeNotifier {
         file,
         destination,
         requireAirRelease: requireAirRelease,
+        transferId: airTransferId,
         name: selectedName,
         preview: outgoingPreview == null
             ? null

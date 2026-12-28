@@ -37,15 +37,18 @@ class TransferOffer {
     required this.name,
     required this.size,
     this.preview,
+    this.air = false,
   });
   final String id, name;
   final int size;
   final String? preview;
+  final bool air;
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,
     'size': size,
     if (preview != null) 'preview': preview,
+    if (air) 'air': true,
   };
   static TransferOffer parse(Map<String, dynamic> data) {
     final id = data['id'];
@@ -61,6 +64,9 @@ class TransferOffer {
         size > maxFileBytes) {
       throw const TransferException('Oferta de archivo inválida.');
     }
+    if (data['air'] != null && data['air'] is! bool) {
+      throw const TransferException('Tipo de oferta inválido.');
+    }
     final preview = data['preview'];
     if (preview != null &&
         (preview is! String ||
@@ -73,6 +79,7 @@ class TransferOffer {
       name: safeFileName(name),
       size: size,
       preview: preview as String?,
+      air: data['air'] == true,
     );
   }
 }
@@ -123,6 +130,8 @@ class TransferServer {
   /// Local opt-in approval; uses the existing offer/reply exchange unchanged.
   /// No file bytes or transfer presentation start until this completes.
   Future<bool> Function(TransferOffer)? authorizeOffer;
+  Future<Map<String, dynamic>> Function(Map<String, dynamic>)? onAirControl;
+  bool Function(TransferOffer)? isAirRelease;
   void Function(String offerId)? onOfferCleared;
   static const airReleaseMessage = 'Listo para recibir · gesto confirmado.';
   final String _token;
@@ -200,6 +209,19 @@ class TransferServer {
         await _reply(request, 200, this.name);
         return;
       }
+      if (request.method == 'POST' && request.uri.path == '/v1/air') {
+        final handler = onAirControl;
+        if (handler == null || !accepting) {
+          await _reply(request, 409, 'Activa Gestos en el otro equipo.');
+          return;
+        }
+        final result = await handler(await _smallBody(request, limit: 49152));
+        request.response.statusCode = 200;
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode(result));
+        await request.response.close();
+        return;
+      }
       if (request.method == 'POST' && request.uri.path == '/v1/proximity') {
         final body = await _smallBody(request);
         final fingerprint = body['device'];
@@ -248,6 +270,15 @@ class TransferServer {
           if (!_busy && _offered?.id == offer.id) _clearOffer();
         });
         final approval = authorizeOffer;
+        if (offer.air && approval == null) {
+          _clearOffer();
+          await _reply(
+            request,
+            409,
+            'La sesión de gestos ya no está disponible.',
+          );
+          return;
+        }
         if (approval != null) {
           var approved = false;
           try {
@@ -276,7 +307,9 @@ class TransferServer {
         await _reply(
           request,
           201,
-          approval == null ? 'Listo para recibir.' : airReleaseMessage,
+          approval == null || (isAirRelease != null && !isAirRelease!(offer))
+              ? 'Listo para recibir.'
+              : airReleaseMessage,
         );
         return;
       }
@@ -467,6 +500,41 @@ class _DigestSink implements Sink<Digest> {
 class TransferClient {
   HttpClient? _active;
   bool _cancelled = false;
+  Future<Map<String, dynamic>> airControl(
+    PairingInfo peer,
+    Map<String, dynamic> data,
+  ) async {
+    final client = _client(peer);
+    try {
+      final request = await _request(client, peer, 'POST', '/v1/air');
+      final bytes = utf8.encode(jsonEncode(data));
+      if (bytes.length > 49152) {
+        throw const TransferException('Coordinación demasiado grande.');
+      }
+      request.headers.contentType = ContentType.json;
+      request.contentLength = bytes.length;
+      request.add(bytes);
+      final response = await request.close().timeout(
+        const Duration(seconds: 4),
+      );
+      final body = <int>[];
+      await for (final chunk in response.timeout(const Duration(seconds: 4))) {
+        body.addAll(chunk);
+        if (body.length > 8192) {
+          throw const TransferException('Respuesta de gestos inválida.');
+        }
+      }
+      final result = jsonDecode(utf8.decode(body));
+      if (response.statusCode != 200 || result is! Map<String, dynamic>) {
+        throw const TransferException(
+          'Activa la versión actual de Gestos en el otro equipo.',
+        );
+      }
+      return result;
+    } finally {
+      client.close(force: true);
+    }
+  }
 
   HttpClient _client(PairingInfo peer) =>
       HttpClient(context: SecurityContext(withTrustedRoots: false))
@@ -598,6 +666,7 @@ class TransferClient {
     String? name,
     String? preview,
     bool requireAirRelease = false,
+    String? transferId,
   }) async {
     _cancelled = false;
     final client = _client(peer);
@@ -610,10 +679,11 @@ class TransferClient {
         throw const TransferException('El máximo por archivo es 1 GiB.');
       }
       final offer = TransferOffer(
-        id: randomHex(16),
+        id: transferId ?? randomHex(16),
         name: safeFileName(name ?? p.basename(file.path)),
         size: size,
         preview: preview,
+        air: requireAirRelease,
       );
       offeredId = offer.id;
       final approval = await _control(

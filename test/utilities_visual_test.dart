@@ -32,7 +32,10 @@ class _Controller extends AppController {
         sounds: TransferSounds(directory: () async => root),
       );
   @override
-  Future<void> send({bool requireAirRelease = false}) async {
+  Future<void> send({
+    bool requireAirRelease = false,
+    String? airTransferId,
+  }) async {
     state = SendState.sending;
     outgoingId = 'fixture-out';
     progress = .62;
