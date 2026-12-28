@@ -15,9 +15,11 @@ class AndroidFilePreview extends StatefulWidget {
     required this.onSend,
     required this.onDestination,
     this.mediaKey,
+    this.gestureControl,
   });
   final AppController controller;
   final GlobalKey? mediaKey;
+  final Widget? gestureControl;
   final VoidCallback onBack, onSend, onDestination;
   @override
   State<AndroidFilePreview> createState() => _AndroidFilePreviewState();
@@ -200,7 +202,8 @@ class _AndroidFilePreviewState extends State<AndroidFilePreview> {
                   style: TeraxText.label,
                 ),
               ),
-              const SizedBox(width: TeraxSpace.s20),
+              if (widget.gestureControl != null) widget.gestureControl!,
+              const SizedBox(width: TeraxSpace.s12),
             ],
           ),
           Expanded(

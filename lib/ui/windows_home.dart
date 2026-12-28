@@ -40,10 +40,28 @@ class WindowsHome extends StatefulWidget {
   final String? pendingName;
   final int? pendingSize;
   @override
-  State<WindowsHome> createState() => _WindowsHomeState();
+  State<WindowsHome> createState() => WindowsHomeState();
 }
 
-class _WindowsHomeState extends State<WindowsHome> {
+class WindowsHomeState extends State<WindowsHome> {
+  LibraryItem? get gestureItem {
+    final item = browser.currentState?.selected;
+    return showingSend &&
+            !blocked &&
+            !library.loading &&
+            item?.isDirectory == false
+        ? item
+        : null;
+  }
+
+  Rect? get gestureRect {
+    final box = browser.currentState?.mediaKey.currentContext
+        ?.findRenderObject();
+    return box is RenderBox && box.hasSize
+        ? box.localToGlobal(Offset.zero) & box.size
+        : null;
+  }
+
   bool sending = false;
   bool get showingSend =>
       (widget.outbound || sending) && c.incomingVisual == null;

@@ -11,17 +11,20 @@ class SharingActions extends StatelessWidget {
     required this.onCommand,
     required this.sounds,
     required this.pending,
+    this.gestureControl,
   });
   final VoidCallback? onFiles, onMessage;
   final ValueChanged<SharingCommand> onCommand;
   final bool sounds;
   final int pending;
+  final Widget? gestureControl;
   @override
   Widget build(BuildContext context) => Wrap(
     spacing: TeraxSpace.s4,
     runSpacing: TeraxSpace.s4,
     crossAxisAlignment: WrapCrossAlignment.center,
     children: [
+      ?gestureControl,
       TextButton.icon(
         onPressed: onFiles,
         icon: const Icon(Icons.attach_file, size: TeraxSize.iconSm),
@@ -45,7 +48,7 @@ class SharingActions extends StatelessWidget {
             value: SharingCommand.air,
             child: ListTile(
               leading: Icon(Icons.back_hand_outlined),
-              title: Text('Gestos en el aire · Prueba'),
+              title: Text('Ver cámara de gestos'),
             ),
           ),
           const PopupMenuItem(

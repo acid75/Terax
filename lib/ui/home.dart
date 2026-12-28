@@ -23,7 +23,8 @@ import 'history_page.dart';
 import 'queue_panel.dart';
 import 'sharing_actions.dart';
 import 'connection_glow.dart';
-import 'air_transfer_page.dart';
+import '../air/air_session.dart';
+import 'air_gesture_control.dart';
 
 class Home extends StatefulWidget {
   const Home({
@@ -41,10 +42,54 @@ class Home extends StatefulWidget {
   State<Home> createState() => _HomeState();
 }
 
-class _HomeState extends State<Home> {
+class _HomeState extends State<Home> with WidgetsBindingObserver {
   late final LibraryService library = widget.library ?? LibraryService();
   bool _dragging = false, _preview = false;
-  bool _airActive = false;
+  final _windowsKey = GlobalKey<WindowsHomeState>();
+  late final air = AirSession(
+    controller: c,
+    canGrab: _canAirGrab,
+    send: _airSend,
+  );
+  bool _canAirGrab() =>
+      mounted &&
+      ModalRoute.of(context)?.isCurrent == true &&
+      !queue.running &&
+      !c.busy &&
+      !c.picking &&
+      !c.connecting &&
+      c.peerOnline &&
+      c.peer != null &&
+      c.incoming == null &&
+      (Platform.isWindows
+          ? _windowsKey.currentState?.gestureItem != null
+          : _preview && c.selected != null);
+  Future<void> _airSend() async {
+    if (!_canAirGrab()) return;
+    final destination = c.peer?.fingerprint;
+    final item = Platform.isWindows
+        ? _windowsKey.currentState?.gestureItem
+        : _pendingItem;
+    final rect = Platform.isWindows
+        ? _windowsKey.currentState?.gestureRect
+        : _rect(_previewMediaKey);
+    setState(() {
+      _pendingItem = item;
+      _sourceId = item?.id;
+      _sendRequested = true;
+      _preview = false;
+      _fromEdge = false;
+      _departureRect = rect;
+    });
+    if (Platform.isWindows && item != null) await c.selectLibraryItem(item);
+    if (mounted &&
+        air.enabled &&
+        c.canSend &&
+        c.peer?.fingerprint == destination) {
+      await c.send(requireAirRelease: true);
+    }
+  }
+
   bool _sendRequested = false, _fromEdge = false;
   bool _initialPairingShown = false;
   LibraryItem? _pendingItem;
@@ -349,47 +394,7 @@ class _HomeState extends State<Home> {
   void _sharingCommand(SharingCommand command) {
     switch (command) {
       case SharingCommand.air:
-        if (queue.running || c.busy || c.incoming != null) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Termina la transferencia actual antes de probar los gestos.',
-              ),
-            ),
-          );
-          return;
-        }
-        setState(() => _airActive = true);
-        Navigator.push(
-          context,
-          MaterialPageRoute<void>(
-            builder: (_) => AirTransferPage(
-              controller: c,
-              chooseFile: () async {
-                final items = await _chooseFiles();
-                if (items.isEmpty) return null;
-                final item = items.first;
-                _pendingItem = item;
-                _sourceId = item.id;
-                return item;
-              },
-              onSend: () async {
-                if (!mounted || !c.canSend) return;
-                setState(() {
-                  _sendRequested = true;
-                  _preview = false;
-                  _fromEdge = false;
-                  _departureRect = null;
-                });
-                await c.send(requireAirRelease: true);
-              },
-            ),
-          ),
-        ).whenComplete(() {
-          if (!mounted) return;
-          c.dismissTransfer(outgoing: !c.busy, received: c.incoming == null);
-          setState(() => _airActive = false);
-        });
+        showAirCamera(context, air);
       case SharingCommand.history:
         Navigator.push(
           context,
@@ -413,6 +418,7 @@ class _HomeState extends State<Home> {
   }
 
   Widget _sharingActions() => SharingActions(
+    gestureControl: AirGestureControl(session: air),
     onFiles: _pickFiles,
     onMessage: () => _message(),
     onCommand: _sharingCommand,
@@ -430,6 +436,7 @@ class _HomeState extends State<Home> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     if (Platform.isAndroid) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(AudioAccess.request(automatic: true));
@@ -464,7 +471,18 @@ class _HomeState extends State<Home> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      if (air.enabled) unawaited(air.setEnabled(false));
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    air.dispose();
     unawaited(_shareSubscription?.cancel());
     if (Platform.isAndroid && widget.sharedContent == null) {
       AndroidShareBridge.stopListening();
@@ -531,7 +549,6 @@ class _HomeState extends State<Home> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([c, library, queue]),
     builder: (context, _) {
-      if (_airActive) return const SizedBox.shrink();
       final outbound =
           c.busy ||
           c.outgoingId != null ||
@@ -556,6 +573,7 @@ class _HomeState extends State<Home> {
                   return _android(outbound, inbound);
                 }
                 return WindowsHome(
+                  key: _windowsKey,
                   controller: c,
                   library: library,
                   outbound: outbound,
@@ -625,6 +643,7 @@ class _HomeState extends State<Home> {
                 onBack: () => setState(() => _preview = false),
                 onSend: _send,
                 onDestination: () => showTeraxSettings(context, c),
+                gestureControl: AirGestureControl(session: air, compact: true),
               ),
             )
           else

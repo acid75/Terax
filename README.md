@@ -21,7 +21,7 @@
 
 ## Mira Terax en acción
 
-**Prueba experimental de gestos:** la rama `codex/air-gestures` añade agarrar con el puño en el emisor y soltar abriendo la mano ante la cámara del receptor. Consulta la [guía de prueba](docs/air-transfer-0.6.0.md). Requiere esta versión en ambos equipos y activar el modo explícitamente; todavía debe validarse con cámaras físicas.
+**Gestos integrados (0.7.0):** la rama `codex/air-gestures` permite activar **Gestos en el aire** con un switch en ambos equipos. Abre o selecciona un archivo, muestra la palma y cierra el puño para agarrarlo; muestra el puño y abre la mano en el receptor para soltarlo. Ya no requiere una pantalla de prueba ni elegir un rol. Consulta la [guía de uso](docs/air-switch-0.7.0.md). La cámara solo está activa durante la sesión visible y el reconocimiento sigue siendo experimental.
 
 <p align="center">
   <a href="https://github.com/acid75/Terax/releases/download/v0.5.4/terax-promo.mp4"><img src="docs/media/terax-preview.gif" width="300" alt="Video de Terax: dispositivos, gesto de envío y llegada a Windows"></a>
